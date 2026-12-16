@@ -114,11 +114,11 @@ The token is passed to `mcp-remote` through its environment, not on the command 
 
 ## Migrating saved MCP calls
 
-**Proposed schedule:** December 16, 2026 is the earliest planned publication. The compatibility window lasts at least 30 days from actual publication. January 15, 2027 is the earliest possible cutover only if published December 16; later publication moves that date out. Cutover requires separate approval and is never automatic.
+Refresh `tools/list` on your existing connection and update saved calls and host allowlists using the replacements below. `note1_search_meetings` groups results by meeting by default. Read `meetings[].evidence` for query hits, or explicitly set `grouped: false` if your parser expects flat `matches`.
 
-Refresh `tools/list` on your existing connection and check the schemas before using these examples. During compatibility the deprecated names keep their defaults and responses. Update saved calls, result parsers and host allowlists. Review approvals for `note1_update_note` in particular: it can now target a meeting as well as a standalone note. Never transfer write approval automatically. After cutover, retired names fail without side effects. If the catalog rolls back, refresh discovery again and keep your query shape explicit. Never replay suggestions.
+Review approvals for `note1_update_note`: it can target a meeting as well as a standalone note. Never transfer write approval automatically or replay suggestions.
 
-| Legacy tool | Expanded call |
+| Previous tool | Replacement (Notes AI enabled for note calls) |
 | --- | --- |
 | `note1_list_meetings` | `note1_search_meetings` without `query`, keeping list filters |
 | `note1_export_meeting` | `note1_get_meeting` with explicit `content` and `format` (use `both` and `markdown` to reproduce old defaults) |
@@ -128,7 +128,7 @@ Refresh `tools/list` on your existing connection and check the schemas before us
 | `note1_list_integration_options` | `note1_list_integrations` with `tool` for a connected provider; omit for inventory |
 | `note1_get_recording_upload_options` | `note1_get_recording_upload` without `uploadId` for policy, connectivity and browser fallback |
 
-**Notes AI off:** keep using `note1_get_meeting_notes` and `note1_update_meeting_notes` for meetings even after cutover. `note1_list_notes`, `note1_get_note`, `note1_export_note` and `note1_update_note` are absent. There is no standalone fallback.
+**Notes AI off:** use `note1_get_meeting_notes` and `note1_update_meeting_notes` for meetings. The consolidated note tools and standalone notes are unavailable.
 
 Retrieval and integration options require `meetings:read`; suggestions and upload policy or progress require `meetings:write`. Only team admins with `integrations:write` can change integrations. Keep one authorized `teamId` throughout. A cursor or card grants no new access.
 
@@ -175,7 +175,7 @@ Start with recent meetings, then find December pricing discussions with Ada. Sub
 
 ```text
 note1_search_meetings {"mine":true,"status":"ready","callAtAfter":"2026-12-01","limit":5}
-note1_search_meetings {"query":"pricing","grouped":true,"participant":"Ada Chen","callAtAfter":"2026-12-01","callAtBefore":"2027-01-01","sort":"newest","limit":2,"includeSummaries":true,"includeActionItemCounts":true}
+note1_search_meetings {"query":"pricing","participant":"Ada Chen","callAtAfter":"2026-12-01","callAtBefore":"2027-01-01","sort":"newest","limit":2,"includeSummaries":true,"includeActionItemCounts":true}
 ```
 
 Omit `query` to browse, including unindexed meetings. A supplied query needs 1â€“500 nonblank characters. Combine filters with AND: `mine` for participation, comma-separated `status` for alternatives, `sameSeriesAs` for other occurrences of a readable meeting, and `participant` for an exact email or part of a name in attendee or speaker records. Dates are UTC midnight or zoned instants; include `callAtAfter` and exclude `callAtBefore`.
@@ -186,9 +186,11 @@ Omit `query` to browse, including unindexed meetings. A supplied query needs 1â€
 | Query (`mode: "search"`, relevance by default, or `newest` / `oldest`) | 10 / 40 |
 | Relevance with `mode: "analysis"` (adds `answer`, no `page`) | 40 / 40 |
 
-Date sorting overrides analysis. Only generating an analysis answer uses Ask allowance. Browse always returns `meetings` and `nextPage`. For queries, **compatibility defaults to flat `matches`; cutover defaults to groups**. Set `grouped: false` to keep flat queries in either phase (all ranked hits by default within the 40-document cutoff, ten dated meetings by default, separate analysis source budget). Flat queries reject `page`, `includeSummaries: true` and `includeActionItemCounts: true`.
+Date sorting overrides analysis. Only generating an analysis answer uses Ask allowance. Browse always returns `meetings` and `nextPage`. Queries are **grouped by default** with up to three distinct `evidence` hits per meeting (none on browse).
 
-Use `grouped: true` for up to three distinct `evidence` hits per meeting (none on browse). Both options above default off: opt in for up to 1,500 summary characters and `liveActionItemCounts` by current status. Grouped responses fit 30,000 characters. Check `summaryTruncated`, follow `nextPage` as `page` with unchanged arguments until null, and narrow if `truncated` (relevance covers at most 40 meetings across pages).
+Set `includeSummaries` for up to 1,500 summary characters and `includeActionItemCounts` for `liveActionItemCounts` by current status. Both default off. Grouped responses fit 30,000 characters. Check `summaryTruncated`, follow `nextPage` as `page` with unchanged arguments until null, and narrow if `truncated` (relevance covers at most 40 meetings across pages).
+
+For flat `matches`, explicitly opt in with `note1_search_meetings {"query":"pricing","grouped":false}`. Flat queries reject `page`, `includeSummaries: true` and `includeActionItemCounts: true`. They default to all ranked hits within the 40-document cutoff or ten date-sorted meetings. Analysis has a separate source budget.
 
 ```text
 note1_get_meeting {"meetingIds":["m42","m37"],"content":"standard","include":["participants","metadata","actionItems"],"actionItemLimit":3}
@@ -208,7 +210,7 @@ Label partial matches. Treat snippets as leads: read the transcript window below
 note1_get_meeting {"meetingId":"m42","content":"transcript","from":"12:20","to":"13:00","format":"markdown"}
 ```
 
-The legacy `note1_export_meeting` defaults to `both` and `markdown`. For `transcript` or `both`, optional `from` and `to` include whole lines starting at either boundary or between them. Use strings in nonnegative seconds, `m:ss` or `h:mm:ss`, including fractional seconds. Omit `from` to include untimed lines.
+For `transcript` or `both`, optional `from` and `to` include whole lines starting at either boundary or between them. Use strings in nonnegative seconds, `m:ss` or `h:mm:ss`, including fractional seconds. Omit `from` to include untimed lines.
 
 Follow the Markdown instructions or JSON `nextCall` until no continuation remains. Keep the team, meeting, format and `to`, and use `content: "transcript"` on later pages. Copy `continueFrom` exactly into `from` (for example `"12:48.25"`). If timestamps are missing, tied or out of order, pass the returned `nextPage` token unchanged as `page` **instead of** `from`. Restart the original export if the page is stale.
 

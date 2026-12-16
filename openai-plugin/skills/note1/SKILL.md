@@ -9,10 +9,11 @@ note1 records meetings, transcribes them and writes summaries and action items. 
 
 ## Pick the right tool
 
-Refresh `tools/list` and check saved calls and host approvals, especially the broader `note1_update_note`. Use the expanded schemas when available.
+Refresh `tools/list` and check saved calls and host approvals, especially for `note1_update_note`, which accepts both meeting and standalone targets.
 
 - **Browse**: `note1_search_meetings` without `query`, newest first, up to 20. Filter by `mine`, `status`, `participant` or dates.
-- **Search**: add `query` and `grouped: true` for `meetings` with `evidence` (10 by default, max 40). For browse or grouped search pass `nextPage` as `page` with unchanged filters. Relevance with `mode: "analysis"` adds a cited answer (Ask allowance, up to 40, no paging). Queries default to flat `matches` during compatibility and groups after cutover; explicit `grouped: false` keeps flat results without paging or enrichment.
+- **Search**: add `query` to `note1_search_meetings`. Results are grouped by default: `meetings` with `evidence` (10 meetings by default, max 40). For browse or grouped search pass `nextPage` as `page` with unchanged filters. Relevance with `mode: "analysis"` adds a cited answer (Ask allowance, up to 40, no paging).
+- **Flat hits**: explicitly set `grouped: false` with `query` only if you need flat `matches`. Omit `page`, `includeSummaries` and `includeActionItemCounts`.
 - **Compare**: `note1_get_meeting` takes `meetingIds` (1–5 distinct, compact) or `meetingId` (standard). Use `content: "summary"` for full text. Summary tasks are historical; include `actionItems` for live status, then `note1_list_action_items` with `meetingId` and `status: "all"` for the rest.
 - **Transcript passage**: use `note1_get_meeting` with one `meetingId`, `content: "transcript"` and optional inclusive line starts (`from: "12:20"`, `to: "13:00"`). Follow `nextCall` or the Markdown instructions until complete. Keep the team, meeting, format and `to`. Copy `continueFrom` exactly into `from`, or use `nextPage` as `page` instead of `from`. Restart the original export if the page is stale.
 - **Who spoke, what was asked, topics, tracker hits**: `note1_get_meeting_insights`. Use insights instead of reading the transcript.

@@ -9,11 +9,12 @@ note1.ai records meetings, transcribes them and writes summaries and action item
 
 ## Pick the right tool
 
-Refresh `tools/list` first. Use these calls when the expanded schemas are available. Keep `teamId` fixed.
+Refresh `tools/list` first. Keep `teamId` fixed.
 
 - **Browse**: omit `query` from `note1_search_meetings` (never send blanks). Up to 20 meetings, newest first; `oldest` also works. Filter by `mine`, comma-separated `status`, `participant` (email or part of a name), `sameSeriesAs` (other occurrences), `callAtAfter` inclusive and `callAtBefore` exclusive (UTC dates or zoned instants).
-- **Find evidence**: pass `query` and `grouped: true` for `meetings` with up to three hits each in `evidence` (10 meetings by default, max 40). Narrow `kind` to `title`, `summary`, `transcript`, `action_item`, `topic` or `question`; leave `all` for visible note hits too. For browse or grouped search, copy `nextPage` into `page` without changing filters. Narrow if `truncated`.
-- **Answer a question**: relevance with `mode: "analysis"` adds an `answer` (up to 40 meetings, no paging, uses Ask allowance). Date sort overrides analysis. Queries default to flat `matches` during compatibility, grouped after cutover. Explicit `grouped: false` keeps flat results without paging or summary/count options.
+- **Find evidence**: pass `query` to `note1_search_meetings`. Results are grouped by default: `meetings` with up to three hits each in `evidence` (10 meetings by default, max 40). Narrow `kind` to `title`, `summary`, `transcript`, `action_item`, `topic` or `question`; leave `all` for visible note hits too. For browse or grouped search, copy `nextPage` into `page` without changing filters. Narrow if `truncated`.
+- **Answer a question**: relevance with `mode: "analysis"` adds an `answer` (up to 40 meetings, no paging, uses Ask allowance). Date sort overrides analysis.
+- **Flat hits**: explicitly set `grouped: false` with `query` only if you need flat `matches`. Omit `page`, `includeSummaries` and `includeActionItemCounts`.
 - **Compare**: use `note1_get_meeting` with `meetingIds` (1–5 distinct IDs, compact by default) or `meetingId` (standard by default). Ask for `content: "summary"` for full text; retry `fetch_individually` results singly. Summary tasks are historical. For current status include `actionItems` (5 by default, up to 20 per meeting), then `note1_list_action_items` with `meetingId` and `status: "all"` for the rest.
 - **Who spoke, what was asked, topics, tracker hits, highlights**: `note1_get_meeting_insights` with `kind` (`speakers`, `questions`, `topics`, `trackers`, `highlights`, `all`). Never read the transcript for "who spoke the most" or "which questions went unanswered".
 
@@ -41,7 +42,7 @@ Use IDs and times from results:
 
 ```text
 note1_search_meetings {"mine":true,"status":"ready","callAtAfter":"2026-12-01","limit":5}
-note1_search_meetings {"query":"pricing","grouped":true,"participant":"Ada Chen","callAtAfter":"2026-12-01","callAtBefore":"2027-01-01","sort":"newest","limit":2,"includeSummaries":true,"includeActionItemCounts":true}
+note1_search_meetings {"query":"pricing","participant":"Ada Chen","callAtAfter":"2026-12-01","callAtBefore":"2027-01-01","sort":"newest","limit":2,"includeSummaries":true,"includeActionItemCounts":true}
 note1_get_meeting {"meetingIds":["m42","m37"],"content":"standard","include":["participants","metadata","actionItems"],"actionItemLimit":3}
 note1_get_meeting {"meetingId":"m42","content":"transcript","from":"12:20","to":"13:00","format":"markdown"}
 ```
