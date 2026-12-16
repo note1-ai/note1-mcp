@@ -9,15 +9,18 @@ note1 records meetings, transcribes them and writes summaries and action items. 
 
 ## Pick the right tool
 
-- **A question about content** ("what did we decide about pricing?"): `note1_search_meetings` with `mode: "analysis"`. It returns an answer plus the matches it is based on. Use the default `mode: "search"` to find where something was said.
-- **Browsing by date or status**: `note1_list_meetings`. Results are paged, newest first; pass the returned `nextPage` as `page` to continue.
-- **One meeting**: `note1_get_meeting` for the summary, sections, participants and link. `note1_export_meeting` only when the user wants verbatim text or a document to save.
+Refresh `tools/list` and check saved calls and host approvals, especially the broader `note1_update_note`. Use the expanded schemas when available.
+
+- **Browse**: `note1_search_meetings` without `query`, newest first, up to 20. Filter by `mine`, `status`, `participant` or dates.
+- **Search**: add `query` and `grouped: true` for `meetings` with `evidence` (10 by default, max 40). For browse or grouped search pass `nextPage` as `page` with unchanged filters. Relevance with `mode: "analysis"` adds a cited answer (Ask allowance, up to 40, no paging). Queries default to flat `matches` during compatibility and groups after cutover; explicit `grouped: false` keeps flat results without paging or enrichment.
+- **Compare**: `note1_get_meeting` takes `meetingIds` (1–5 distinct, compact) or `meetingId` (standard). Use `content: "summary"` for full text. Summary tasks are historical; include `actionItems` for live status, then `note1_list_action_items` with `meetingId` and `status: "all"` for the rest.
+- **Transcript passage**: use `note1_get_meeting` with one `meetingId`, `content: "transcript"` and optional inclusive line starts (`from: "12:20"`, `to: "13:00"`). Follow `nextCall` or the Markdown instructions until complete. Keep the team, meeting, format and `to`. Copy `continueFrom` exactly into `from`, or use `nextPage` as `page` instead of `from`. Restart the original export if the page is stale.
 - **Who spoke, what was asked, topics, tracker hits**: `note1_get_meeting_insights`. Use insights instead of reading the transcript.
 - **Which meetings are being recorded**: `note1_get_calendar`.
 
 ## Cite your sources
 
-When you state a fact from a meeting, name the meeting title, its date and the timestamp, and link it as `https://note1.ai/dashboard/meeting/<meetingId>`. Quote snippets instead of paraphrasing them into something stronger. If the matches do not support an answer, say so, and offer to search with other words. An empty result means "not visible to you", not "it did not happen".
+When you state a fact from a meeting, name the meeting title, its date and the timestamp, and link it as `https://note1.ai/dashboard/meeting/<meetingId>`. Verify quotes against transcript lines and include segment IDs when available. For untimed evidence give linked title, date and source. Label partial matches. If the matches do not support an answer, say so, and offer to search with other words. An empty result means "not visible to you", not "it did not happen".
 
 ## Action items and trackers
 
@@ -34,14 +37,16 @@ Confirm with the user, naming the exact item, before you:
 - cancel a recording or a series (`note1_cancel_recording`),
 - delete a topic tracker (`note1_delete_topic_tracker`),
 - disconnect an integration (`note1_disconnect_integration`, which needs `confirmed: true` only after the user agreed),
-- replace all notes with `replaceWith` in `note1_update_meeting_notes`, or edit the shared agenda that others see.
+- replace all notes with `replaceWith` in `note1_update_note`, or edit the shared agenda that others see.
 
-Changing integrations is limited to team admins. Never ask the user to paste a Motion API key into chat; `note1_connect_integration` sends them to the dashboard for Motion instead. When `note1_list_integrations` shows `canManage: false`, tell the user an admin has to do it.
+Read `note1_get_note` before suggesting via `note1_update_note`: exactly one `noteId` (also supports clean Markdown reads) or `meetingId` (personal by default, shared needs edit access). With Notes AI off only `note1_get_meeting_notes` and `note1_update_meeting_notes` apply, for meetings only. Use fresh refs, 1–60 operations or one replacement. Ask the user to keep or undo suggestions in the editor. Never replay them.
+
+Retrieval and `note1_list_integrations` (without `tool` for inventory, with it for connected options) need `meetings:read`. Suggestions and upload checks need `meetings:write`. Changing integrations requires `integrations:write` and is limited to team admins. Never ask the user to paste a Motion API key into chat; `note1_connect_integration` sends them to the dashboard for Motion instead. When `note1_list_integrations` shows `canManage: false`, tell the user an admin has to do it.
 
 ## Recordings
 
 - `note1_schedule_recording` sends note1's bot to a calendar event or a meeting link. `note1_get_scheduling_link` returns a prefilled Google Meet or Teams calendar link that the user opens themselves. note1 holds no calendar write access and never creates calendar events.
-- To upload an existing recording: check `note1_get_account` and `note1_get_recording_upload_options`. Transfer directly only if you can read the file and a GET of the returned `connectivityCheckUrl` succeeds from where the bytes will be sent: ask the user for approval (a reservation uses one meeting allowance), reserve with `note1_upload_recording`, transfer the file bytes outside MCP with an HTTP client, then call `note1_complete_recording_upload`. If a call fails and you retry `note1_upload_recording`, reuse the same `requestId` and identical file metadata so no second meeting is reserved. Never send file bytes, base64, local paths or the upload token through tool arguments or into chat. Otherwise, before reserving anything, call `note1_open_recording_upload`: it shows an upload card where the user picks the file and presses Upload (pass `title`, `language` or `style` only when the user mentioned them or they are obvious, otherwise the user picks them in the card), or returns a browser link to give the user in clients without cards. If you reserved but cannot finish the transfer, call `note1_open_recording_upload` with that `uploadId` instead of reserving again.
+- To upload an existing recording: check `note1_get_account` and `note1_get_recording_upload` without `uploadId` for policy and browser fallback. A nonblank `uploadId` checks original-uploader progress instead. Neither reserves allowance. Transfer directly only if you can read the file and a GET of the returned `connectivityCheckUrl` succeeds from where the bytes will be sent: ask the user for approval (a reservation uses one meeting allowance), reserve with `note1_upload_recording`, transfer the file bytes outside MCP with an HTTP client, then call `note1_complete_recording_upload`. If a call fails and you retry `note1_upload_recording`, reuse the same `requestId` and identical file metadata so no second meeting is reserved. Never send file bytes, base64, local paths or the upload token through tool arguments or into chat. Otherwise, before reserving anything, call `note1_open_recording_upload`: it shows an upload card where the user picks the file and presses Upload (pass `title`, `language` or `style` only when the user mentioned them or they are obvious, otherwise the user picks them in the card), or returns a browser link to give the user in clients without cards. If you reserved but cannot finish the transfer, call `note1_open_recording_upload` with that `uploadId` instead of reserving again.
 - Accepted does not mean ready: use `note1_get_meeting` later for the result.
 
 ## Example requests

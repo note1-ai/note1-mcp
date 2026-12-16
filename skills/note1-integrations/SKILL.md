@@ -9,7 +9,7 @@ Integrations connect a team's note1 to Slack and to task tools, so action items 
 
 ## Start by listing
 
-Always call `note1_list_integrations` first. It returns `canManage` (true for team admins) and, for each integration, `connected`, `status` (`active` or `needs_reauth`), the workspace and the settings. Task tools show `target` (where tickets go), `matchMode`, `autoCreate`, `closedTicketMode`, `doneInNote1Mode` and, for Trello, `doneList`. Slack shows `defaultChannel` and `postByDefault`.
+Refresh `tools/list`. For inventory call `note1_list_integrations` without `tool` first. Both inventory and options require `meetings:read`. It returns `canManage` (true for team admins) and, for each integration, `connected`, `status` (`active` or `needs_reauth`), the workspace and the settings. Task tools show `target` (where tickets go), `matchMode`, `autoCreate`, `closedTicketMode`, `doneInNote1Mode` and, for Trello, `doneList`. Slack shows `defaultChannel` and `postByDefault`.
 
 If the user only wants to know what is connected, stop there and summarize in plain words.
 
@@ -21,7 +21,7 @@ These three tools also need the `integrations:write` scope. Personal access toke
 
 ## Change settings
 
-1. `note1_list_integration_options` with the `tool` shows what a setting can be: the targets (Linear teams, Jira projects, GitHub repos, Trello lists and so on), Trello's done lists, or Slack's channels. The tool must be connected.
+1. `note1_list_integrations` with `tool` (for example `{"tool":"linear"}`) shows what a setting can be: the targets (Linear teams, Jira projects, GitHub repos, Trello lists and so on), Trello's done lists, or Slack's channels. The tool must be connected.
 2. `note1_update_integration` changes only the fields you pass, by name or id:
    - `target`: an id or exact name from the options.
    - `matchMode`: `suggest` asks before linking an existing ticket, `auto_link` links it.

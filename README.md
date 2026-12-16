@@ -112,16 +112,34 @@ claude mcp add note1 --env NOTE1_API_TOKEN=n1_YOURTOKEN -- npx -y @note1ai/mcp
 
 The token is passed to `mcp-remote` through its environment, not on the command line, so it does not show up in process lists. Extra arguments given to the command are forwarded to `mcp-remote`. The server URL is fixed to `https://api.note1.ai/mcp`.
 
+## Migrating saved MCP calls
+
+**Proposed schedule:** December 16, 2026 is the earliest planned publication. The compatibility window lasts at least 30 days from actual publication. January 15, 2027 is the earliest possible cutover only if published December 16; later publication moves that date out. Cutover requires separate approval and is never automatic.
+
+Refresh `tools/list` on your existing connection and check the schemas before using these examples. During compatibility the deprecated names keep their defaults and responses. Update saved calls, result parsers and host allowlists. Review approvals for `note1_update_note` in particular: it can now target a meeting as well as a standalone note. Never transfer write approval automatically. After cutover, retired names fail without side effects. If the catalog rolls back, refresh discovery again and keep your query shape explicit. Never replay suggestions.
+
+| Legacy tool | Expanded call |
+| --- | --- |
+| `note1_list_meetings` | `note1_search_meetings` without `query`, keeping list filters |
+| `note1_export_meeting` | `note1_get_meeting` with explicit `content` and `format` (use `both` and `markdown` to reproduce old defaults) |
+| `note1_get_meeting_notes` | `note1_get_note` with `meetingId` for personal and readable shared notes |
+| `note1_export_note` | `note1_get_note` with `noteId` and `format: "markdown"` for titled text |
+| `note1_update_meeting_notes` | `note1_update_note` with `meetingId` and optional `scope` |
+| `note1_list_integration_options` | `note1_list_integrations` with `tool` for a connected provider; omit for inventory |
+| `note1_get_recording_upload_options` | `note1_get_recording_upload` without `uploadId` for policy, connectivity and browser fallback |
+
+**Notes AI off:** keep using `note1_get_meeting_notes` and `note1_update_meeting_notes` for meetings even after cutover. `note1_list_notes`, `note1_get_note`, `note1_export_note` and `note1_update_note` are absent. There is no standalone fallback.
+
+Retrieval and integration options require `meetings:read`; suggestions and upload policy or progress require `meetings:write`. Only team admins with `integrations:write` can change integrations. Keep one authorized `teamId` throughout. A cursor or card grants no new access.
+
 ## Tools
 
 | Tool | Description |
 | --- | --- |
 | `note1_get_account` | Your plan, seats, what's left of this period's meeting allowance, the upload size limit, and your teams. Check it before uploading a recording. |
-| `note1_search_meetings` | Search meetings by keyword and meaning. Mode `search` returns ranked snippets; mode `analysis` returns an AI answer with cited, timestamped sources. |
-| `note1_list_meetings` | Browse meetings by status and date range. Returns up to 20 meetings per call, newest first, with a `nextPage` cursor when more exist. |
-| `note1_get_meeting` | One meeting's summary, sections, participants, status, recurring series (previous and next occurrence), and link. |
+| `note1_search_meetings` | Browse without a query, find evidence or request a cited answer. |
+| `note1_get_meeting` | Compare up to five meetings, read full summaries or export a single transcript passage. |
 | `note1_get_meeting_insights` | Speakers with talk-time share, questions asked and answered, topics with time ranges, topic-tracker mentions, or highlights. Use instead of the transcript for "who spoke most" or "what was asked". |
-| `note1_export_meeting` | Full summary and/or speaker-attributed transcript as paste-ready markdown or structured JSON. |
 | `note1_list_action_items` | Tracked action items for a meeting or the team, with status, owner, meeting, date and page; `mine` for your own. Each item lists its `linkedTickets` (tool, identifier, url, close status) and `possiblyDone` when note1 saw signs it is already done, in a meeting or on the linked ticket. Returns at most 200 items; narrow with `meetingId`, `mine`, `status`, `before` or `after`. |
 | `note1_create_action_item` | Create an action item under a meeting or with none, for you, a named person, or nobody. |
 | `note1_update_action_item` | Edit text, description or owner, or mark open, completed or dismissed. Completing an item applies each connected tool's "done in note1" setting to its linked tickets; when tickets wait for a decision, ask the user and call again with `closeLinkedTickets: true` to close them. The result lists the linked tickets and their close status. |
@@ -129,10 +147,10 @@ The token is passed to `mcp-remote` through its environment, not on the command 
 | `note1_create_topic_tracker` | Create a tracker: a named set of phrases watched across meetings. Personal by default; team trackers take an admin. |
 | `note1_update_topic_tracker` | Rename a tracker or add and remove its phrases. |
 | `note1_delete_topic_tracker` | Delete a tracker. |
-| `note1_get_meeting_notes` | A meeting's personal notes and shared agenda, each block with a ref. |
-| `note1_update_meeting_notes` | Change the notes block by block, or replace them with markdown. Personal by default; the shared agenda needs edit access. |
-| `note1_list_integrations` | The team's integrations (Slack, Linear, Jira, GitHub, Asana, Trello, Todoist, Motion, Notion): connected or not, status (`active`, `needs_reauth` or `disconnected`), workspace, where tickets go, settings, and whether you can manage them (`canManage`, team admins only). |
-| `note1_list_integration_options` | What an integration can be set to: its targets (teams, projects, repos, lists), Trello's done lists, or Slack's channels. |
+| `note1_list_notes` | List accessible notes when Notes AI is enabled. |
+| `note1_get_note` | Read a note or both meeting layers when Notes AI is enabled. |
+| `note1_update_note` | Suggest changes for editor review when Notes AI is enabled. |
+| `note1_list_integrations` | Pass `tool` for connected provider options. Omit it for inventory: the team's integrations (Slack, Linear, Jira, GitHub, Asana, Trello, Todoist, Motion, Notion): connected or not, status (`active`, `needs_reauth` or `disconnected`), workspace, where tickets go, settings, and whether you can manage them (`canManage`, team admins only). |
 | `note1_update_integration` | Change an integration's settings by name or id: target, match mode, auto-create, closed-ticket mode, what happens to the ticket when an item is done in note1, Trello's done list (or none), Slack's default channel. Team admins only; needs the `integrations:write` scope. |
 | `note1_connect_integration` | Get the link to open in a browser to connect an integration (expires in 10 minutes). Motion points to the dashboard, since its API key should not be shared in a chat. Team admins only; needs `integrations:write`. |
 | `note1_disconnect_integration` | Disconnect an integration: syncing stops, linked tickets and settings are kept, and connecting again resumes. Requires `confirmed: true` after the user agreed. Team admins only; needs `integrations:write`. |
@@ -143,24 +161,85 @@ The token is passed to `mcp-remote` through its environment, not on the command 
 | `note1_schedule_recording` | Send note1's recording bot to an existing calendar event or any meeting link at a given time. |
 | `note1_update_meeting` | Edit title, bot time/link, summary style, language, or video — optionally for a recurring series. |
 | `note1_cancel_recording` | Call off the bot for a meeting or its series. |
-| `note1_get_recording_upload_options` | Check upload policy, a connectivity check URL, and a workspace-specific browser link without reserving a meeting. |
 | `note1_open_recording_upload` | Show an interactive upload card where the user picks a file, sets the title, transcription language, and summary type, and uploads it to note1 with progress. Optional `title`, `language` (a transcription language code or `auto`), and `style` (summary type) pre-fill the card. Opening it reserves nothing; pass `uploadId` to finish a pending upload with the same file. Text-only clients get the browser link instead. |
 | `note1_upload_recording` | Reserve one recording upload and return limited HTTP transfer instructions. File bytes stay outside MCP. |
-| `note1_get_recording_upload` | Read the original uploader's acknowledged chunks, byte progress, and meeting state. |
+| `note1_get_recording_upload` | Check policy without `uploadId`, or pass a nonblank ID for original-uploader progress. Neither reserves allowance. |
 | `note1_complete_recording_upload` | Confirm the recording and queue existing processing once. Safe to retry. |
 | `note1_cancel_recording_upload` | Cancel a pending upload; returns a conflict if completion already won. |
 
 The upload card also calls `note1_app_start_recording_upload`, `note1_app_renew_recording_transfer`, and `note1_app_complete_recording_upload`. They are visible only to the card, not to the model, and need `meetings:write`.
 
+## Browse, compare and verify a quote
+
+Start with recent meetings, then find December pricing discussions with Ada. Substitute IDs from your results.
+
+```text
+note1_search_meetings {"mine":true,"status":"ready","callAtAfter":"2026-12-01","limit":5}
+note1_search_meetings {"query":"pricing","grouped":true,"participant":"Ada Chen","callAtAfter":"2026-12-01","callAtBefore":"2027-01-01","sort":"newest","limit":2,"includeSummaries":true,"includeActionItemCounts":true}
+```
+
+Omit `query` to browse, including unindexed meetings. A supplied query needs 1–500 nonblank characters. Combine filters with AND: `mine` for participation, comma-separated `status` for alternatives, `sameSeriesAs` for other occurrences of a readable meeting, and `participant` for an exact email or part of a name in attendee or speaker records. Dates are UTC midnight or zoned instants; include `callAtAfter` and exclude `callAtBefore`.
+
+| Grouped request | Default / maximum distinct meetings |
+| --- | --- |
+| Browse (`newest` by default or `oldest`, no analysis or specific kind) | 20 / 20 |
+| Query (`mode: "search"`, relevance by default, or `newest` / `oldest`) | 10 / 40 |
+| Relevance with `mode: "analysis"` (adds `answer`, no `page`) | 40 / 40 |
+
+Date sorting overrides analysis. Only generating an analysis answer uses Ask allowance. Browse always returns `meetings` and `nextPage`. For queries, **compatibility defaults to flat `matches`; cutover defaults to groups**. Set `grouped: false` to keep flat queries in either phase (all ranked hits by default within the 40-document cutoff, ten dated meetings by default, separate analysis source budget). Flat queries reject `page`, `includeSummaries: true` and `includeActionItemCounts: true`.
+
+Use `grouped: true` for up to three distinct `evidence` hits per meeting (none on browse). Both options above default off: opt in for up to 1,500 summary characters and `liveActionItemCounts` by current status. Grouped responses fit 30,000 characters. Check `summaryTruncated`, follow `nextPage` as `page` with unchanged arguments until null, and narrow if `truncated` (relevance covers at most 40 meetings across pages).
+
+```text
+note1_get_meeting {"meetingIds":["m42","m37"],"content":"standard","include":["participants","metadata","actionItems"],"actionItemLimit":3}
+note1_get_meeting {"meetingId":"m42","content":"summary","include":["notes","chapters","actionItems"]}
+note1_list_action_items {"meetingId":"m42","status":"all"}
+```
+
+Choose exactly one `meetingId` (default `standard`, a single JSON object) or `meetingIds` (1–5 distinct IDs, default `compact`, ordered `results`). Set `format: "markdown"` for readable text. Batch errors are per ID: `not_found` also covers inaccessible meetings. Fetch `fetch_individually` entries singly if the 30,000-character batch budget runs out. Only single reads support `transcript` or `both`.
+
+Use `summary` for full text. Its action items reflect the meeting at the time. For current status, request `actionItems` in `include`: `liveActionItems` shows 5 per meeting by default (`actionItemLimit` 1–20 only with this section). Counts and totals include distinct visible tasks only, requiring access to both this meeting and the one that first raised the task. Optional sections share 6,000 characters per meeting. Check truncation and use the dedicated list above for remaining tasks.
+
+Label partial matches. Treat snippets as leads: read the transcript window below before quoting. Cite [Launch review, 12:34](https://note1.ai/dashboard/meeting/m42) with the segment ID if available. For untimed evidence give linked title, date and source.
+
+## Export a transcript passage
+
+```text
+note1_get_meeting {"meetingId":"m42","content":"transcript","from":"12:20","to":"13:00","format":"markdown"}
+```
+
+The legacy `note1_export_meeting` defaults to `both` and `markdown`. For `transcript` or `both`, optional `from` and `to` include whole lines starting at either boundary or between them. Use strings in nonnegative seconds, `m:ss` or `h:mm:ss`, including fractional seconds. Omit `from` to include untimed lines.
+
+Follow the Markdown instructions or JSON `nextCall` until no continuation remains. Keep the team, meeting, format and `to`, and use `content: "transcript"` on later pages. Copy `continueFrom` exactly into `from` (for example `"12:48.25"`). If timestamps are missing, tied or out of order, pass the returned `nextPage` token unchanged as `page` **instead of** `from`. Restart the original export if the page is stale.
+
+If the first call returns `12:48.25` as its continuation:
+
+```text
+note1_get_meeting {"meetingId":"m42","content":"transcript","from":"12:48.25","to":"13:00","format":"markdown"}
+```
+
+An empty window succeeds. If the transcript is missing or processing, wait for availability before quoting.
+
+## Suggest a note change
+
+With Notes AI enabled, choose exactly one nonblank `noteId` or `meetingId`. Read first for editable block refs and timestamps. Only meeting suggestions take `scope` (personal by default; shared requires edit access). Confirm a shared change before the second call:
+
+```text
+note1_get_note {"meetingId":"m42"}
+note1_update_note {"meetingId":"m42","scope":"shared","operations":[{"op":"insert","text":"Confirm renewal date"}]}
+```
+
+Send either 1–60 `operations` or one `replaceWith` (up to 60,000 characters). Read again if refs are stale. Review the suggestion in the editor to keep or undo it.
+
 ## Upload an existing recording
 
-Recording uploads require `meetings:write` and the user's approval. One private meeting holds one immutable original audio/video recording; uploads never launch a meeting bot. Use `note1_get_recording_upload_options` first to check the current workspace limit (initially 2,000,000,000 bytes). It also returns `connectivityCheckUrl` (`https://api.note1.ai/health/status`).
+Recording uploads require `meetings:write` and the user's approval. One private meeting holds one immutable original audio/video recording; uploads never launch a meeting bot. Use `note1_get_recording_upload` without `uploadId` first to check the current workspace limit (initially 2,000,000,000 bytes). It also returns `connectivityCheckUrl` (`https://api.note1.ai/health/status`).
 
 Pick the path before reserving anything:
 
 - **Direct transfer** when the assistant can read the file and reach note1, for example a chat attachment in Claude's code-execution sandbox. First GET `connectivityCheckUrl` from the place that will send the bytes; continue only if it responds.
 - **Upload card** (`note1_open_recording_upload`) when the assistant cannot read the file or the connectivity check fails. In MCP Apps hosts (Claude web and desktop) it shows a card where the user picks or drops an audio/video file, checks the meeting title, transcription language (defaults to the workspace's language, or automatic detection), and summary type (default `general`), and selects **Upload**. The assistant can pre-fill these with the optional `title`, `language` (a language code or `auto`), and `style` (`general`, `tm`, `1-1`, `job-interview`, `research-interview`, `lecture-notes`, `customer-check-in`, `presentation`, `sales-call`, `standup`) inputs, for example *"Upload this German research interview"* → `language: de`, `style: research-interview`; the user can still change them. The card reserves, uploads chunks directly to note1 with progress, completes, and tells the assistant the meeting link. Opening the card reserves nothing; choosing the file and pressing Upload is the user's approval and uses one meeting allowance.
-- **Browser link** for text-only clients without cards: `note1_open_recording_upload` and `note1_get_recording_upload_options` return `browserUploadUrl`.
+- **Browser link** for text-only clients without cards: `note1_open_recording_upload` and `note1_get_recording_upload` without `uploadId` return `browserUploadUrl`.
 
 For direct transfer, call `note1_upload_recording` with metadata only:
 
@@ -176,11 +255,11 @@ For direct transfer, call `note1_upload_recording` with metadata only:
 
 The tool reserves a meeting and returns IDs plus `transfer` instructions. Outside MCP, **POST** each exact file slice using the returned `offset`, `size`, and integer chunk index in `urlTemplate`. Send the returned `Content-Type: application/octet-stream` and `X-Note1-Upload-Token` headers. Never pass bytes, base64, local paths, or account-wide credentials through upload tool arguments; never put the upload token in a URL.
 
-Check acknowledged chunks with `note1_get_recording_upload` after a lost response. Retry initialization with the **same requestId and frozen file metadata** to recover or renew the upload permission. Identical chunk retries do not charge twice. After all bytes are acknowledged, call `note1_complete_recording_upload` with `uploadId` and `fileId`; processing may still be running, so use `note1_get_meeting` for results. Keep the same resolved `teamId` throughout.
+Check acknowledged chunks with `note1_get_recording_upload` with `uploadId` after a lost response. Retry initialization with the **same requestId and frozen file metadata** to recover or renew the upload permission. Identical chunk retries do not charge twice. After all bytes are acknowledged, call `note1_complete_recording_upload` with `uploadId` and `fileId`; processing may still be running, so use `note1_get_meeting` for results. Keep the same resolved `teamId` throughout.
 
 If the assistant reserved an upload but cannot finish the transfer, call `note1_open_recording_upload` with that `uploadId`: the user finishes it in the card with the same file, without using another allowance. A new upload would use another allowance.
 
-In clients without cards, use the browser link from `note1_get_recording_upload_options` **before reserving**. Sign in, verify or explicitly switch to the requested workspace, then choose and submit a file. If login sends you to the dashboard, reopen the assistant's link. Opening the page or form creates no meeting. The browser starts its own upload, not cross-tab resume; continue an existing direct reservation or confirm cancellation before starting over. Completion opens the meeting page, without an automatic callback into the chat.
+In clients without cards, use the browser link from `note1_get_recording_upload` without `uploadId` **before reserving**. Sign in, verify or explicitly switch to the requested workspace, then choose and submit a file. If login sends you to the dashboard, reopen the assistant's link. Opening the page or form creates no meeting. The browser starts its own upload, not cross-tab resume; continue an existing direct reservation or confirm cancellation before starting over. Completion opens the meeting page, without an automatic callback into the chat.
 
 Initialization reserves one meeting allowance; normal storage, transfer, and processing accounting applies. Cancellation does not refund meeting allowance or transfer usage. If completion already won, check status and open the existing meeting rather than claiming cancellation.
 

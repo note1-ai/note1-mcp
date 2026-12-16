@@ -14,19 +14,26 @@ A meeting has two layers of notes:
 - **Personal notes**: talking points and reminders, private to the user.
 - **Shared agenda**: visible to the people in the meeting.
 
-`note1_get_meeting_notes` (with `meetingId`) returns both. Every block has a `ref`. Find the `meetingId` first with `note1_search_meetings`, `note1_list_meetings` or `note1_get_calendar` when the user did not give one.
+Refresh `tools/list` and check selectors. With Notes AI enabled, use `note1_get_note` and `note1_update_note` with exactly one nonblank `meetingId` (both readable layers) or `noteId` (standalone note, no `scope`). For a clean titled export use `noteId` and `format: "markdown"`; otherwise keep the editable refs. With Notes AI off, use only `note1_get_meeting_notes` and `note1_update_meeting_notes` for meetings. Never switch targets on a failed lookup.
 
-### Edit
+Find a meeting with `note1_search_meetings` (omit the query to browse) or `note1_get_calendar`.
 
-**Always read first** with `note1_get_meeting_notes`, then merge into what is already there. Then call `note1_update_meeting_notes`:
+### Suggest an edit
 
-- `scope`: `personal` (default) or `shared`. Shared edits change what other people see and need edit access to the meeting. Use `shared` only when the user says agenda, shared or team notes, and mention that others will see it. If it is refused for lack of access, say so and offer to put it in their personal notes instead.
-- `operations` (up to 60), each with `op` of `insert`, `update` or `delete`:
+**Always read first** (`meetings:read`). Confirm the target and any shared change before suggesting it (`meetings:write`). Review host approvals for the broader `note1_update_note`. For example, after approval:
+
+```text
+note1_get_note {"meetingId":"m42"}
+note1_update_note {"meetingId":"m42","scope":"shared","operations":[{"op":"insert","text":"Confirm renewal date"}]}
+```
+
+- Meeting `scope`: `personal` (default) or `shared`. Shared edits change what other people see and need edit access to the meeting. Use `shared` only when the user says agenda, shared or team notes, and mention that others will see it. If it is refused for lack of access, say so and offer to put it in their personal notes instead.
+- `operations` (1–60), each with `op` of `insert`, `update` or `delete`:
   - `update` and `delete` target a block by `ref` from the read.
   - `insert` places a block `after` a ref (or `"start"` / `"end"`), or `under` a heading's name so it lands at the end of that section (the heading is created when missing). `type` is one of `p`, `h2`, `bullet`, `number`, `todo`, `quote`, `code`, and defaults to `bullet`. `checked` is for `todo`.
-- `replaceWith`: markdown that replaces **every** block. Use it only when the user asked to rewrite everything, and show or summarize what will be lost first. Prefer operations otherwise.
+- `replaceWith`: markdown (up to 60,000 characters) that replaces **every** block. Use it only when the user asked to rewrite everything, and show or summarize what will be lost first. Prefer operations otherwise.
 
-Use either `operations` or `replaceWith` in one call. After the call, tell the user what changed, and read the notes again before a second edit rather than reusing old refs.
+Use either `operations` or `replaceWith` in one call. Describe the suggestion for the user to keep or undo in the editor. Never claim a final edit or replay a suggestion. Read again for fresh refs before another change.
 
 ## Topic trackers
 
